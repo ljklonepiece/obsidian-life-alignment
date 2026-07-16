@@ -32,6 +32,12 @@ export interface StartHumanActivityInput {
   notes?: string;
 }
 
+export interface StartParallelActivityInput {
+  title: string;
+  trackType: "delegated_ai" | "ambient";
+  startedAt?: string;
+}
+
 export interface ManualHumanActivityInput extends StartHumanActivityInput {
   startedAt: string;
   endedAt: string;
@@ -95,6 +101,21 @@ export function activeHumanActivities(
         !record.deleted &&
         record.actor === "human" &&
         record.trackType === "human_attention" &&
+        record.endedAt === undefined
+    )
+    .sort((left, right) =>
+      left.startedAt.localeCompare(right.startedAt) || left.id.localeCompare(right.id)
+    );
+}
+
+export function activeParallelActivities(
+  records: readonly ActivityRecord[]
+): ActivityRecord[] {
+  return records
+    .filter(
+      (record) =>
+        !record.deleted &&
+        (record.trackType === "delegated_ai" || record.trackType === "ambient") &&
         record.endedAt === undefined
     )
     .sort((left, right) =>
@@ -227,6 +248,98 @@ export function stopHumanActivity(
   return {
     events: endEvents(records, endedAt, environment),
     stoppedActivityIds: active.map((record) => record.id)
+  };
+}
+
+function parallelActor(
+  trackType: StartParallelActivityInput["trackType"]
+): "agent" | "tool" {
+  return trackType === "delegated_ai" ? "agent" : "tool";
+}
+
+/**
+ * Starts an independently running AI or ambient track. Foreground human
+ * attention and all other parallel tracks are deliberately left untouched.
+ */
+export function startParallelActivity(
+  records: readonly ActivityRecord[],
+  input: StartParallelActivityInput,
+  environment: TimerEnvironment
+): TimerTransition {
+  if (input.trackType !== "delegated_ai" && input.trackType !== "ambient") {
+    throw new TypeError("A parallel activity must be delegated_ai or ambient");
+  }
+  const now = environment.now ?? (() => new Date());
+  const startedAt = instantOrNow(input.startedAt, now);
+  const activityId = nextId(environment);
+  const actor = parallelActor(input.trackType);
+  const details = detailsForStart({ title: input.title }, startedAt, environment);
+  const event = createEvent<ActivityStartedPayload>(
+    {
+      deviceId: environment.deviceId,
+      actor,
+      trackType: input.trackType,
+      kind: "activity.started",
+      occurredAt: startedAt,
+      observedAt: now().toISOString(),
+      eventId: nextId(environment),
+      correlation: { activityId, workstreamId: activityId },
+      payload: { activity: details }
+    },
+    { now, id: environment.id }
+  );
+
+  // Unlike startHumanActivity, no existing record produces an end event.
+  void records;
+  return { activityId, events: [event], stoppedActivityIds: [] };
+}
+
+/** Stops exactly one active parallel record without affecting any other track. */
+export function stopParallelActivity(
+  records: readonly ActivityRecord[],
+  activityId: string,
+  environment: TimerEnvironment,
+  at?: string
+): TimerTransition {
+  if (activityId.trim().length === 0) {
+    throw new TypeError("A parallel activity ID is required");
+  }
+  const record = activeParallelActivities(records).find(
+    (candidate) => candidate.id === activityId
+  );
+  if (record === undefined) {
+    throw new Error(`No active parallel activity exists with ID ${activityId}`);
+  }
+  const now = environment.now ?? (() => new Date());
+  const endedAt = instantOrNow(at, now);
+  if (Date.parse(endedAt) < Date.parse(record.startedAt)) {
+    throw new RangeError(
+      `Cannot stop activity ${record.id} before it started (${record.startedAt})`
+    );
+  }
+  if (record.trackType !== "delegated_ai" && record.trackType !== "ambient") {
+    throw new TypeError(`Activity ${record.id} is not a parallel activity`);
+  }
+  const trackType = record.trackType;
+  const actor = parallelActor(trackType);
+  const event = createEvent<ActivityEndedPayload>(
+    {
+      deviceId: environment.deviceId,
+      actor,
+      trackType,
+      kind: "activity.ended",
+      occurredAt: endedAt,
+      observedAt: endedAt,
+      eventId: nextId(environment),
+      correlation: { activityId: record.id, workstreamId: record.id },
+      payload: { endedAt, baseRevision: record.revision }
+    },
+    { now, id: environment.id }
+  );
+  return {
+    activityId: record.id,
+    events: [event],
+    stoppedActivityIds: [record.id]
   };
 }
 

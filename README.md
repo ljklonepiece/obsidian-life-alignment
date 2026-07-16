@@ -5,11 +5,12 @@ Life Alignment is a local-first Obsidian plugin for answering two questions with
 1. Where did my human attention go?
 2. Did that attention, its outcomes, and what I actually learned move me toward what matters most?
 
-The first release deliberately tracks human attention only. It does not inspect AI conversations, monitor other applications, or turn autonomous AI runtime into fake personal hours. Its event schema is ready for a later, opt-in coding-agent observer that will keep human attention and parallel AI workstreams separate.
+Life Alignment tracks finite human attention and lets you manually run delegated-AI or ambient workstreams in parallel. It does not inspect AI conversations, monitor other applications, or turn autonomous runtime into fake personal hours. Automatic agent observation remains a later, opt-in capability.
 
 ## What it does
 
 - Starts, switches, and stops a foreground attention timer.
+- Starts and stops any number of delegated-AI or ambient workstreams without interrupting human attention.
 - Repairs missed intervals in a daily timeline.
 - Lets you start quickly with a title and classify entries later in a batch inbox.
 - Maps time to configurable life-direction paths, foundations, obligations, and drift.
@@ -29,7 +30,7 @@ Life Alignment keeps three ideas separate:
 
 An AI-generated artifact can be accepted without becoming part of your understanding. The plugin represents that honestly.
 
-The canonical event envelope already distinguishes `human_attention`, `delegated_ai`, and `ambient` tracks. Version 0.1.0 writes only human-attention, outcome, and understanding events. Future overlapping agent runs will not inflate human-time totals.
+The canonical event envelope distinguishes `human_attention`, `delegated_ai`, and `ambient` tracks. Manual parallel capture records each workstream independently, while weekly analytics report summed AI runtime, wall-clock coverage, and peak concurrency. Overlapping workstreams never inflate human-time totals.
 
 ## Privacy
 
@@ -87,11 +88,11 @@ npm run validate:release
 
 ## Release
 
-The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.1.0` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
+The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.2.0` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
 
 ## Roadmap
 
-The next milestone is an optional local observer for supported Codex and Cursor lifecycle metadata. It will use supported hooks or telemetry interfaces, default to metadata-only capture, and report AI concurrency separately from human attention. It will not parse private internal conversation databases.
+The next milestone extends manual parallel capture with an optional local observer for supported Codex and Cursor lifecycle metadata. It will use supported hooks or telemetry interfaces, default to metadata-only capture, and report AI concurrency separately from human attention. It will not parse private internal conversation databases.
 
 ## License
 

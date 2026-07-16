@@ -149,6 +149,98 @@ export class QuickActivityModal extends Modal {
   }
 }
 
+export class ParallelActivityModal extends Modal {
+  constructor(
+    app: App,
+    private readonly controller: LifeAlignmentUiController
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    clearElement(this.contentEl);
+    this.contentEl.addClass("life-alignment-modal");
+    setDialogTitle(this.contentEl, "Start parallel activity");
+    this.contentEl.createEl("p", {
+      text: "Parallel activities run alongside your current human activity and alongside each other. Their runtime never adds to your human-attention hours.",
+      cls: "life-alignment-modal__intro"
+    });
+
+    const form = this.contentEl.createEl("form", { cls: "life-alignment-form" });
+    const titleField = createField(form, "Activity title");
+    const title = titleField.control.createEl("input", {
+      type: "text",
+      placeholder: "What is running in parallel?"
+    });
+    title.required = true;
+    title.autocomplete = "off";
+    connectLabel(titleField.labelEl, title, "life-alignment-parallel-activity-title");
+
+    const typeField = createField(
+      form,
+      "Parallel activity type",
+      "Choose delegated AI for an autonomous agent or ambient for another background process."
+    );
+    const trackType = typeField.control.createEl("select");
+    connectLabel(typeField.labelEl, trackType, "life-alignment-parallel-type");
+    createOption(trackType, "delegated_ai", "Delegated AI workstream", true);
+    createOption(trackType, "ambient", "Ambient process");
+
+    const explanation = form.createEl("p", {
+      cls: "life-alignment-callout",
+      attr: { "aria-live": "polite" }
+    });
+    const updateExplanation = (): void => {
+      explanation.setText(
+        trackType.value === "ambient"
+          ? "Ambient processes are passive or background activities that continue while your attention is elsewhere."
+          : "Delegated AI workstreams are agents or tools continuing independently while you focus elsewhere."
+      );
+    };
+    trackType.addEventListener("change", updateExplanation);
+    updateExplanation();
+
+    const actions = form.createDiv({ cls: "life-alignment-modal__actions" });
+    createButton(actions, "Cancel", () => this.close());
+    const submit = actions.createEl("button", {
+      text: "Start in parallel",
+      cls: "mod-cta"
+    });
+    submit.type = "submit";
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const activityTitle = title.value.trim();
+      if (!activityTitle) {
+        title.focus();
+        return;
+      }
+      submit.disabled = true;
+      submit.setAttribute("aria-busy", "true");
+      void this.controller
+        .startParallelActivity({
+          title: activityTitle,
+          trackType: trackType.value as "delegated_ai" | "ambient"
+        })
+        .then(() => {
+          new Notice("Parallel activity started");
+          this.close();
+        })
+        .catch(showError)
+        .finally(() => {
+          submit.disabled = false;
+          submit.removeAttribute("aria-busy");
+        });
+    });
+
+    window.setTimeout(() => title.focus(), 0);
+  }
+
+  onClose(): void {
+    clearElement(this.contentEl);
+  }
+}
+
 export interface ActivityTimeDefaults {
   startedAt: string;
   endedAt: string;

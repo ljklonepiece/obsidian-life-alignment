@@ -64,7 +64,7 @@ describe("ReportService", () => {
     expect(content).toContain("- Protect a focus block");
     expect(content).not.toContain("- [ ] Protect a focus block");
     expect(content).not.toContain("Four — effective");
-    expect(content).toContain("does not monitor autonomous AI activity");
+    expect(content).toContain("does not automatically monitor AI applications");
   });
 
   it("updates only the owned block and preserves user writing", async () => {

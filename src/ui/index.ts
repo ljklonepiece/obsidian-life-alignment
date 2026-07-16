@@ -1,5 +1,9 @@
 export { LifeAlignmentDashboardView, refreshLifeAlignmentViews } from "./dashboard-view";
-export { QuickActivityModal, ManualActivityEditorModal } from "./activity-modals";
+export {
+  QuickActivityModal,
+  ParallelActivityModal,
+  ManualActivityEditorModal
+} from "./activity-modals";
 export { BatchClassificationModal } from "./classification-modal";
 export { WeeklyEvidenceReviewModal } from "./evidence-modal";
 export { LifeAlignmentSettingTab } from "./settings-tab";
@@ -17,5 +21,6 @@ export type {
   LifeAlignmentUiController,
   SaveActivityInput,
   StartActivityInput,
+  StartParallelActivityInput,
   TimeGap
 } from "./contracts";

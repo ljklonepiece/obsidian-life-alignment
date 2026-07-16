@@ -602,6 +602,32 @@ button.life-alignment-activity:focus-visible {
   min-width: min(330px, 45vw);
 }
 
+.life-alignment-parallel__list {
+  display: grid;
+  gap: 8px;
+}
+
+.life-alignment-parallel__item {
+  align-items: center;
+  background: var(--background-primary);
+  border: 1px solid var(--la-border);
+  border-inline-start: 3px solid var(--la-accent);
+  border-radius: 8px;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.life-alignment-parallel__body {
+  min-width: 0;
+}
+
+.life-alignment-parallel__title {
+  font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
+}
+
 @container (max-width: 620px) {
   .life-alignment-header,
   .life-alignment-now,
@@ -705,6 +731,17 @@ button.life-alignment-activity:focus-visible {
   }
 
   .life-alignment-modal__actions button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .life-alignment-parallel__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .life-alignment-parallel__item > button {
     width: 100%;
   }
 }

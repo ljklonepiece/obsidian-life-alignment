@@ -15,6 +15,7 @@ import {
   LifeAlignmentDashboardView,
   LifeAlignmentSettingTab,
   ManualActivityEditorModal,
+  ParallelActivityModal,
   QuickActivityModal,
   WeeklyEvidenceReviewModal
 } from "./ui";
@@ -113,6 +114,11 @@ export default class LifeAlignmentPlugin extends Plugin {
       id: "start-or-switch-activity",
       name: "Start or switch activity",
       callback: () => this.openQuickActivity()
+    });
+    this.addCommand({
+      id: "start-parallel-activity",
+      name: "Start parallel activity",
+      callback: () => this.openParallelActivity()
     });
     this.addCommand({
       id: "stop-current-activity",
@@ -247,6 +253,12 @@ export default class LifeAlignmentPlugin extends Plugin {
     } catch (error) {
       this.showError(error);
     }
+  }
+
+  private openParallelActivity(): void {
+    const controller = this.controller;
+    if (controller === undefined) return;
+    new ParallelActivityModal(this.app, controller).open();
   }
 
   private async exportRecords(format: "json" | "csv"): Promise<void> {

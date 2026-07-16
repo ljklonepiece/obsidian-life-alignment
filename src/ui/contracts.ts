@@ -58,10 +58,11 @@ export interface DashboardWeek {
 export interface DashboardSnapshot {
   capturedAt: string;
   currentActivity?: ActivityRecord;
+  activeParallelActivities: ActivityRecord[];
   activeProfile?: AlignmentProfile;
   today: DashboardDay;
   week: DashboardWeek;
-  /** False in milestone one unless normalized delegated-AI events were imported. */
+  /** True when the current logical week contains delegated-AI runtime. */
   hasDelegatedAiData: boolean;
 }
 
@@ -70,6 +71,12 @@ export interface StartActivityInput {
   startedAt?: string;
   aiAssisted?: boolean;
 }
+export interface StartParallelActivityInput {
+  title: string;
+  trackType: "delegated_ai" | "ambient";
+  startedAt?: string;
+}
+
 
 export interface SaveActivityInput {
   id?: string;
@@ -161,6 +168,11 @@ export interface LifeAlignmentUiController {
   startActivity(input: StartActivityInput): Promise<void>;
   stopActivity(endedAt?: string): Promise<void>;
   saveActivity(input: SaveActivityInput): Promise<void>;
+  startParallelActivity(input: StartParallelActivityInput): Promise<void>;
+  stopParallelActivity(
+    activityId: string,
+    endedAt?: string
+  ): Promise<void>;
   deleteActivity(activityId: string): Promise<void>;
 
   getUnclassifiedActivities(): Promise<ActivityRecord[]>;

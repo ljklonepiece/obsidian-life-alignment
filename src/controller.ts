@@ -27,10 +27,13 @@ import {
   latestOpenDayBoundary
 } from "./core/time";
 import {
+  activeParallelActivities,
   activeHumanActivities,
   createManualHumanActivity,
   startHumanActivity,
+  startParallelActivity as startParallelTimer,
   stopHumanActivity,
+  stopParallelActivity as stopParallelTimer,
   type TimerEnvironment
 } from "./core/timer";
 import type {
@@ -69,7 +72,8 @@ import type {
   ExportFormat,
   LifeAlignmentUiController,
   SaveActivityInput,
-  StartActivityInput
+  StartActivityInput,
+  StartParallelActivityInput
 } from "./ui/contracts";
 
 const FALLBACK_REPORT_TEMPLATE = `---
@@ -337,13 +341,20 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     };
     const day = analyzeDay(boundary, folded.activities, capturedAt);
     const currentActivity = activeHumanActivities(folded.activities).at(-1);
+    const parallelActivities = activeParallelActivities(folded.activities);
     const todayActivities = folded.activities
-      .filter((activity) =>
-        !activity.deleted &&
-        (activity.trackType === "human_attention" ||
-          activity.trackType === "delegated_ai") &&
-        this.dayKey(activity.startedAt) === dayKey
-      )
+      .filter((activity) => {
+        const supportedTrack =
+          activity.trackType === "human_attention" ||
+          activity.trackType === "delegated_ai" ||
+          activity.trackType === "ambient";
+        if (activity.deleted || !supportedTrack) return false;
+        return (
+          this.dayKey(activity.startedAt) === dayKey ||
+          activity.endedAt === undefined ||
+          this.dayKey(activity.endedAt) === dayKey
+        );
+      })
       .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
     const allocations = this.bucketAllocations(
       activeProfile,
@@ -369,6 +380,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
       capturedAt,
       ...(currentActivity === undefined ? {} : { currentActivity }),
       activeProfile,
+      activeParallelActivities: parallelActivities,
       today: {
         dayKey,
         ...(day.startedAt === undefined ? {} : { wakingStartedAt: day.startedAt }),
@@ -481,6 +493,32 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     }
     await this.appendEvents(transition.events);
   }
+  public async startParallelActivity(
+    input: StartParallelActivityInput
+  ): Promise<void> {
+    const { folded } = await this.loadState();
+    const transition = startParallelTimer(
+      folded.activities,
+      input,
+      this.timerEnvironment()
+    );
+    await this.appendEvents(transition.events);
+  }
+
+  public async stopParallelActivity(
+    activityId: string,
+    endedAt?: string
+  ): Promise<void> {
+    const { folded } = await this.loadState();
+    const transition = stopParallelTimer(
+      folded.activities,
+      activityId,
+      this.timerEnvironment(),
+      endedAt
+    );
+    await this.appendEvents(transition.events);
+  }
+
 
   public async saveActivity(input: SaveActivityInput): Promise<void> {
     if (input.id === undefined) {
@@ -1193,7 +1231,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     lines.push("", "## Delegated AI concurrency", "");
     if (aggregate.delegatedAi.workstreamCount === 0) {
       lines.push(
-        "No delegated-AI runtime was imported. Milestone 1 tracks manual human attention only; AI runtime never inflates human-attention totals."
+        "No delegated-AI workstreams were recorded this week. Manual parallel capture is available; automatic AI monitoring remains opt-in future work. AI runtime never inflates human-attention totals."
       );
     } else {
       lines.push(
@@ -1215,7 +1253,11 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
       folded.outcomes.map(({ activityId }) => activityId)
     );
     const unreviewed = folded.activities.filter((activity) =>
-      !activity.deleted && activity.endedAt !== undefined && !reviewedActivityIds.has(activity.id)
+      !activity.deleted &&
+      activity.actor === "human" &&
+      activity.trackType === "human_attention" &&
+      activity.endedAt !== undefined &&
+      !reviewedActivityIds.has(activity.id)
     ).length;
     if (unreviewed > 0) {
       lines.push("", `${String(unreviewed)} completed activities still have unassessed outcomes.`);

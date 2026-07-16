@@ -257,6 +257,135 @@ export function isoWeekDays(weekKey: string): string[] {
   return days;
 }
 
+interface ZonedDateTimeParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+function zonedDateTimePartsAt(
+  milliseconds: number,
+  timeZone: string
+): ZonedDateTimeParts {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(milliseconds));
+  const values = new Map(parts.map((part) => [part.type, part.value]));
+  return {
+    year: Number(values.get("year")),
+    month: Number(values.get("month")),
+    day: Number(values.get("day")),
+    hour: Number(values.get("hour")),
+    minute: Number(values.get("minute")),
+    second: Number(values.get("second"))
+  };
+}
+
+function wallClockMilliseconds(parts: ZonedDateTimeParts): number {
+  return Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+}
+
+function zonedDayHourToInstant(
+  dayKey: string,
+  hour: number,
+  timeZone: string
+): string {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  const targetParts: ZonedDateTimeParts = {
+    year,
+    month,
+    day,
+    hour,
+    minute: 0,
+    second: 0
+  };
+  const targetWallClock = wallClockMilliseconds(targetParts);
+
+  // Sampling both sides of the requested wall time captures every offset that
+  // can participate in a nearby DST transition. Exact matches cover ordinary
+  // and repeated times; choosing the earliest match resolves a repeated time.
+  const offsets = new Set<number>();
+  for (let hours = -48; hours <= 48; hours += 6) {
+    const sample = targetWallClock + hours * 3_600_000;
+    offsets.add(wallClockMilliseconds(zonedDateTimePartsAt(sample, timeZone)) - sample);
+  }
+  const candidates = [...offsets]
+    .map((offset) => targetWallClock - offset)
+    .sort((left, right) => left - right);
+  const exact = candidates.find((candidate) => {
+    const parts = zonedDateTimePartsAt(candidate, timeZone);
+    return (
+      parts.year === targetParts.year &&
+      parts.month === targetParts.month &&
+      parts.day === targetParts.day &&
+      parts.hour === targetParts.hour &&
+      parts.minute === 0 &&
+      parts.second === 0
+    );
+  });
+  if (exact !== undefined) {
+    return toIso(exact);
+  }
+
+  // A requested rollover can fall inside a skipped DST interval. Match the
+  // platform's compatible behavior by advancing to the first representable
+  // local wall time after the gap instead of silently using the previous hour.
+  const shifted = candidates
+    .map((candidate) => ({
+      candidate,
+      localWallClock: wallClockMilliseconds(zonedDateTimePartsAt(candidate, timeZone))
+    }))
+    .filter(({ localWallClock }) => localWallClock > targetWallClock)
+    .sort(
+      (left, right) =>
+        left.localWallClock - right.localWallClock || left.candidate - right.candidate
+    )[0];
+  if (shifted !== undefined) {
+    return toIso(shifted.candidate);
+  }
+  throw new RangeError(
+    `Could not resolve ${dayKey} ${String(hour).padStart(2, "0")}:00 in ${timeZone}`
+  );
+}
+
+/**
+ * Returns the absolute interval from Monday's logical-day rollover through the
+ * following Monday's rollover. Its duration may differ from 168 hours across
+ * daylight-saving transitions.
+ */
+export function logicalWeekInterval(
+  weekKey: string,
+  timeZone: string,
+  rolloverHour = 0
+): TimeInterval {
+  if (!Number.isInteger(rolloverHour) || rolloverHour < 0 || rolloverHour > 23) {
+    throw new RangeError("rolloverHour must be an integer from 0 through 23");
+  }
+  const monday = isoWeekDays(weekKey)[0];
+  const nextMonday = addDays(monday, 7);
+  return {
+    start: zonedDayHourToInstant(monday, rolloverHour, timeZone),
+    end: zonedDayHourToInstant(nextMonday, rolloverHour, timeZone)
+  };
+}
+
 export function analyzeDay(
   boundary: DayBoundary,
   activities: readonly ActivityRecord[],

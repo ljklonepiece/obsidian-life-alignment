@@ -5,6 +5,7 @@ import {
   analyzeDay,
   eventStorageDayKey,
   latestOpenDayBoundary,
+  logicalWeekInterval,
   validateUnderstandingEvidence,
   type ActivityRecord,
   type ActivityEvent,
@@ -115,6 +116,110 @@ describe("time analysis", () => {
       workstreamCount: 3
     });
     expect(result.evidenceStatus.status).toBe("on_course");
+  });
+
+  it("measures overlapping delegated AI without waking-day boundaries and excludes ambient", () => {
+    const profile: AlignmentProfile = {
+      id: "parallel-profile",
+      label: "Parallel work",
+      effectiveFrom: "2026-07-01",
+      buckets: []
+    };
+    const result = aggregateWeek({
+      weekKey: "2026-W29",
+      activities: [
+        activity(
+          "agent-a",
+          "2026-07-13T08:00:00.000Z",
+          "2026-07-13T10:00:00.000Z",
+          { actor: "agent", trackType: "delegated_ai" }
+        ),
+        activity(
+          "agent-b",
+          "2026-07-13T09:00:00.000Z",
+          "2026-07-13T11:00:00.000Z",
+          { actor: "agent", trackType: "delegated_ai" }
+        ),
+        activity(
+          "ambient-process",
+          "2026-07-13T07:00:00.000Z",
+          "2026-07-13T12:00:00.000Z",
+          { actor: "tool", trackType: "ambient" }
+        ),
+        activity(
+          "human-without-boundary",
+          "2026-07-13T08:00:00.000Z",
+          "2026-07-13T09:00:00.000Z"
+        )
+      ],
+      dayBoundaries: [],
+      profile,
+      now: "2026-07-14T00:00:00.000Z"
+    });
+
+    expect(result.humanAttentionMinutes).toBe(0);
+    expect(result.delegatedAi).toEqual({
+      summedRuntimeMinutes: 240,
+      wallClockCoverageMinutes: 180,
+      peakConcurrency: 2,
+      averageConcurrencyWhileActive: 1.33,
+      workstreamCount: 2
+    });
+  });
+
+  it("clips delegated AI to Hong Kong logical-week rollover boundaries", () => {
+    const profile: AlignmentProfile = {
+      id: "cross-week-profile",
+      label: "Cross-week parallel work",
+      effectiveFrom: "2026-07-01",
+      buckets: []
+    };
+    const bounds = logicalWeekInterval("2026-W29", "Asia/Hong_Kong", 4);
+    const result = aggregateWeek({
+      weekKey: "2026-W29",
+      activities: [
+        activity(
+          "crosses-start",
+          "2026-07-12T19:00:00.000Z",
+          "2026-07-12T21:00:00.000Z",
+          { actor: "agent", trackType: "delegated_ai" }
+        ),
+        activity(
+          "crosses-end",
+          "2026-07-19T19:00:00.000Z",
+          "2026-07-19T21:00:00.000Z",
+          { actor: "agent", trackType: "delegated_ai" }
+        )
+      ],
+      dayBoundaries: [],
+      profile,
+      timeZone: "Asia/Hong_Kong",
+      dayRolloverHour: 4,
+      now: "2026-07-20T08:00:00.000Z"
+    });
+
+    expect(bounds).toEqual({
+      start: "2026-07-12T20:00:00.000Z",
+      end: "2026-07-19T20:00:00.000Z"
+    });
+    expect(result.delegatedAi).toMatchObject({
+      summedRuntimeMinutes: 120,
+      wallClockCoverageMinutes: 120,
+      peakConcurrency: 1,
+      workstreamCount: 2
+    });
+  });
+
+  it("uses DST-aware logical-week boundaries", () => {
+    const bounds = logicalWeekInterval("2026-W10", "America/New_York", 4);
+
+    expect(bounds).toEqual({
+      start: "2026-03-02T09:00:00.000Z",
+      end: "2026-03-09T08:00:00.000Z"
+    });
+    expect(
+      (Date.parse(bounds.end) - Date.parse(bounds.start)) / 3_600_000
+    ).toBe(167);
   });
 });
 

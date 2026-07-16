@@ -26,6 +26,7 @@ import type {
 } from "./contracts";
 import {
   ManualActivityEditorModal,
+  ParallelActivityModal,
   QuickActivityModal
 } from "./activity-modals";
 import { BatchClassificationModal } from "./classification-modal";
@@ -117,6 +118,7 @@ export class LifeAlignmentDashboardView extends ItemView {
 
     this.renderHeader(root, snapshot);
     this.renderCurrentActivity(root, snapshot);
+    this.renderParallelActivities(root, snapshot);
     this.renderMetrics(root, snapshot);
     this.renderTimeline(root, snapshot);
     this.renderAllocations(root, snapshot);
@@ -221,6 +223,74 @@ export class LifeAlignmentDashboardView extends ItemView {
     }
   }
 
+  private renderParallelActivities(
+    parent: HTMLElement,
+    snapshot: DashboardSnapshot
+  ): void {
+    const section = parent.createEl("section", {
+      cls: "life-alignment-parallel life-alignment-panel"
+    });
+    section.setAttribute("aria-labelledby", "life-alignment-parallel-title");
+    const heading = section.createDiv({ cls: "life-alignment-section-heading" });
+    const copy = heading.createDiv();
+    copy.createEl("h2", {
+      text: "Parallel workstreams",
+      attr: { id: "life-alignment-parallel-title" }
+    });
+    copy.createEl("p", {
+      text: "Delegated AI and ambient processes can overlap your human attention and each other."
+    });
+    createButton(
+      heading,
+      "Start parallel activity",
+      () => new ParallelActivityModal(this.hostApp, this.controller).open(),
+      { cta: snapshot.activeParallelActivities.length === 0 }
+    );
+
+    if (snapshot.activeParallelActivities.length === 0) {
+      section.createEl("p", {
+        text: "No parallel workstreams are active. Parallel runtime is recorded separately and never counted as human-attention time.",
+        cls: "life-alignment-note"
+      });
+      return;
+    }
+
+    const list = section.createDiv({ cls: "life-alignment-parallel__list" });
+    list.setAttribute("role", "list");
+    for (const activity of snapshot.activeParallelActivities) {
+      const row = list.createDiv({ cls: "life-alignment-parallel__item" });
+      row.setAttribute("role", "listitem");
+      const body = row.createDiv({ cls: "life-alignment-parallel__body" });
+      body.createDiv({
+        text: activity.title,
+        cls: "life-alignment-parallel__title"
+      });
+      const meta = body.createDiv({ cls: "life-alignment-activity__meta" });
+      createBadge(
+        meta,
+        activity.trackType === "delegated_ai" ? "Delegated AI" : "Ambient"
+      );
+      meta.createSpan({
+        text: `${formatDuration(
+          durationBetween(activity.startedAt, snapshot.capturedAt)
+        )} since ${formatClock(activity.startedAt)}`
+      });
+      createButton(
+        row,
+        "Stop",
+        async () => {
+          await this.controller.stopParallelActivity(activity.id);
+          this.requestRefresh();
+        },
+        { ariaLabel: `Stop parallel activity ${activity.title}` }
+      );
+    }
+    section.createEl("p", {
+      text: "Each workstream has its own runtime. Delegated-AI overlap is summarized as wall-clock coverage, summed runtime, and peak concurrency; ambient processes remain visible individually.",
+      cls: "life-alignment-note"
+    });
+  }
+
   private renderMetrics(parent: HTMLElement, snapshot: DashboardSnapshot): void {
     const grid = parent.createDiv({ cls: "life-alignment-metrics" });
     this.renderMetric(
@@ -251,12 +321,23 @@ export class LifeAlignmentDashboardView extends ItemView {
       String(snapshot.week.unclassifiedCount),
       "Activities this week"
     );
-    if (snapshot.hasDelegatedAiData) {
+    const hasDelegatedAi =
+      snapshot.hasDelegatedAiData ||
+      snapshot.activeParallelActivities.some(
+        (activity) => activity.trackType === "delegated_ai"
+      );
+    if (hasDelegatedAi) {
       this.renderMetric(
         grid,
         "AI-active coverage",
         formatDuration(snapshot.week.aiActiveCoverageMinutes),
-        `Peak ${snapshot.week.aiPeakConcurrency} concurrent workstreams`
+        "Wall-clock union; never added to human attention"
+      );
+      this.renderMetric(
+        grid,
+        "Summed AI runtime",
+        formatDuration(snapshot.week.aiSummedRuntimeMinutes),
+        `Across overlaps · peak ${snapshot.week.aiPeakConcurrency} concurrent`
       );
     }
   }
@@ -294,6 +375,10 @@ export class LifeAlignmentDashboardView extends ItemView {
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
     const aiActivities = snapshot.today.activities
       .filter((activity) => activity.trackType === "delegated_ai" && !activity.deleted)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+
+    const ambientActivities = snapshot.today.activities
+      .filter((activity) => activity.trackType === "ambient" && !activity.deleted)
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 
     if (humanActivities.length === 0 && snapshot.today.gaps.length === 0) {
@@ -348,16 +433,23 @@ export class LifeAlignmentDashboardView extends ItemView {
         snapshot,
         false
       );
-      section.createEl("p", {
-        text: "AI workstreams may overlap. Their runtime is kept separate from human attention.",
-        cls: "life-alignment-note"
-      });
-    } else {
-      section.createEl("p", {
-        text: "Milestone one does not monitor autonomous AI activity. AI-assisted human work can still be marked during classification.",
-        cls: "life-alignment-note"
-      });
     }
+    if (ambientActivities.length > 0) {
+      this.renderTimelineLane(
+        section,
+        "Ambient processes",
+        ambientActivities,
+        snapshot,
+        false
+      );
+    }
+    section.createEl("p", {
+      text:
+        aiActivities.length > 0 || ambientActivities.length > 0
+          ? "Parallel workstreams may overlap. Their runtime is kept separate from human attention."
+          : "No parallel workstreams have been recorded today. Start one without interrupting your human-attention timer.",
+      cls: "life-alignment-note"
+    });
   }
 
   private renderTimelineLane(

@@ -16,6 +16,7 @@ import {
   intervalMinutes,
   isoWeekDays,
   logicalDayKey,
+  logicalWeekInterval,
   recordInterval,
   unionMinutes,
   type DayAnalysis,
@@ -433,21 +434,9 @@ export function aggregateWeek(input: AggregateWeekInput): WeeklyAggregation {
     buckets
   });
 
-  const allWeekBounds: TimeInterval[] = (() => {
-    const starts = boundaries
-      .map((boundary) => boundary.startedAt)
-      .filter((instant): instant is string => instant !== undefined);
-    const ends = boundaries.map((boundary) => boundary.endedAt ?? now);
-    if (starts.length === 0 || ends.length === 0) {
-      return [];
-    }
-    return [
-      {
-        start: starts.sort()[0],
-        end: ends.sort().at(-1) as string
-      }
-    ];
-  })();
+  const delegatedAiBounds = [
+    logicalWeekInterval(input.weekKey, timeZone, dayRolloverHour)
+  ];
   const outcomeCounts: Record<string, number> = {};
   for (const outcome of input.outcomes ?? []) {
     if (occurredInWeek(outcome.occurredAt, weekDaySet, timeZone, dayRolloverHour)) {
@@ -489,7 +478,7 @@ export function aggregateWeek(input: AggregateWeekInput): WeeklyAggregation {
     buckets,
     delegatedAi: concurrencyMetrics(
       input.activities,
-      allWeekBounds,
+      delegatedAiBounds,
       now,
       "delegated_ai"
     ),
