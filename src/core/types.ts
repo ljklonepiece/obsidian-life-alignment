@@ -82,6 +82,7 @@ export interface ActivityDetails {
 
 export interface ActivityRecord extends ActivityDetails {
   id: string;
+  workstreamId?: string;
   deviceId: string;
   trackType: TrackType;
   actor: Actor;

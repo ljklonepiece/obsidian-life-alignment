@@ -62,7 +62,7 @@ export interface DashboardSnapshot {
   activeProfile?: AlignmentProfile;
   today: DashboardDay;
   week: DashboardWeek;
-  /** True when the current logical week contains delegated-AI runtime. */
+  /** True when the current logical week contains delegated-AI workstream duration. */
   hasDelegatedAiData: boolean;
 }
 
@@ -173,6 +173,7 @@ export interface LifeAlignmentUiController {
     activityId: string,
     endedAt?: string
   ): Promise<void>;
+  focusParallelActivity(activityId: string, startedAt?: string): Promise<void>;
   deleteActivity(activityId: string): Promise<void>;
 
   getUnclassifiedActivities(): Promise<ActivityRecord[]>;

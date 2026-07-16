@@ -23,6 +23,7 @@ export interface StartHumanActivityInput {
   title: string;
   at?: string;
   activityId?: string;
+  workstreamId?: string;
   profileId?: string;
   bucketId?: string;
   bucketLabelSnapshot?: string;
@@ -153,7 +154,12 @@ function endEvents(
         occurredAt: endedAt,
         observedAt: endedAt,
         eventId: nextId(environment),
-        correlation: { activityId: record.id },
+        correlation: {
+          activityId: record.id,
+          ...(record.workstreamId === undefined
+            ? {}
+            : { workstreamId: record.workstreamId })
+        },
         payload: { endedAt, baseRevision: record.revision }
       },
       { now: environment.now, id: environment.id }
@@ -222,7 +228,12 @@ export function startHumanActivity(
         occurredAt: startedAt,
         observedAt: startedAt,
         eventId: nextId(environment),
-        correlation: { activityId },
+        correlation: {
+          activityId,
+          ...(input.workstreamId === undefined
+            ? {}
+            : { workstreamId: input.workstreamId })
+        },
         context,
         payload: { activity: details }
       },

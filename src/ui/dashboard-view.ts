@@ -190,6 +190,16 @@ export class LifeAlignmentDashboardView extends ItemView {
         )} since ${formatClock(snapshot.currentActivity.startedAt)}`,
         cls: "life-alignment-muted"
       });
+      const focusedWorkstream = snapshot.activeParallelActivities.find(
+        (activity) => activity.id === snapshot.currentActivity?.workstreamId
+      );
+      if (snapshot.currentActivity.workstreamId) {
+        const link = copy.createDiv({ cls: "life-alignment-now__link" });
+        createBadge(link, "Focused workstream", "good");
+        link.createSpan({
+          text: focusedWorkstream?.title ?? "Linked parallel workstream"
+        });
+      }
     } else {
       copy.createEl("p", {
         text: "Starting takes only a title. You can classify it later.",
@@ -238,7 +248,7 @@ export class LifeAlignmentDashboardView extends ItemView {
       attr: { id: "life-alignment-parallel-title" }
     });
     copy.createEl("p", {
-      text: "Delegated AI and ambient processes can overlap your human attention and each other."
+      text: "Delegated workstreams stay open while Focus A → B → A creates linked human-attention segments. Ambient processes are passive only."
     });
     createButton(
       heading,
@@ -249,7 +259,7 @@ export class LifeAlignmentDashboardView extends ItemView {
 
     if (snapshot.activeParallelActivities.length === 0) {
       section.createEl("p", {
-        text: "No parallel workstreams are active. Parallel runtime is recorded separately and never counted as human-attention time.",
+        text: "No parallel workstreams are active. Start A and B, then use Focus to move your single human-attention timer between them without closing either one.",
         cls: "life-alignment-note"
       });
       return;
@@ -258,25 +268,46 @@ export class LifeAlignmentDashboardView extends ItemView {
     const list = section.createDiv({ cls: "life-alignment-parallel__list" });
     list.setAttribute("role", "list");
     for (const activity of snapshot.activeParallelActivities) {
+      const isDelegated = activity.trackType === "delegated_ai";
+      const isFocused =
+        isDelegated && snapshot.currentActivity?.workstreamId === activity.id;
       const row = list.createDiv({ cls: "life-alignment-parallel__item" });
       row.setAttribute("role", "listitem");
+      if (isFocused) {
+        row.addClass("is-focused");
+        row.setAttribute("aria-current", "true");
+      }
       const body = row.createDiv({ cls: "life-alignment-parallel__body" });
       body.createDiv({
         text: activity.title,
         cls: "life-alignment-parallel__title"
       });
       const meta = body.createDiv({ cls: "life-alignment-activity__meta" });
-      createBadge(
-        meta,
-        activity.trackType === "delegated_ai" ? "Delegated AI" : "Ambient"
-      );
+      createBadge(meta, isDelegated ? "Delegated AI" : "Ambient · passive");
+      if (isFocused) createBadge(meta, "Focused", "good");
       meta.createSpan({
         text: `${formatDuration(
           durationBetween(activity.startedAt, snapshot.capturedAt)
         )} since ${formatClock(activity.startedAt)}`
       });
+
+      const actions = row.createDiv({ cls: "life-alignment-parallel__actions" });
+      if (isDelegated && !isFocused) {
+        createButton(
+          actions,
+          "Focus",
+          async () => {
+            await this.controller.focusParallelActivity(activity.id);
+            this.requestRefresh();
+          },
+          {
+            cta: true,
+            ariaLabel: `Focus ${activity.title} without stopping parallel workstreams`
+          }
+        );
+      }
       createButton(
-        row,
+        actions,
         "Stop",
         async () => {
           await this.controller.stopParallelActivity(activity.id);
@@ -286,7 +317,7 @@ export class LifeAlignmentDashboardView extends ItemView {
       );
     }
     section.createEl("p", {
-      text: "Each workstream has its own runtime. Delegated-AI overlap is summarized as wall-clock coverage, summed runtime, and peak concurrency; ambient processes remain visible individually.",
+      text: "Focus changes only the single human-attention timer; every workstream stays open until you stop it. Ambient processes remain passive and cannot receive focus.",
       cls: "life-alignment-note"
     });
   }
@@ -329,13 +360,13 @@ export class LifeAlignmentDashboardView extends ItemView {
     if (hasDelegatedAi) {
       this.renderMetric(
         grid,
-        "AI-active coverage",
+        "Delegated coverage",
         formatDuration(snapshot.week.aiActiveCoverageMinutes),
         "Wall-clock union; never added to human attention"
       );
       this.renderMetric(
         grid,
-        "Summed AI runtime",
+        "Summed open duration",
         formatDuration(snapshot.week.aiSummedRuntimeMinutes),
         `Across overlaps · peak ${snapshot.week.aiPeakConcurrency} concurrent`
       );
@@ -446,7 +477,7 @@ export class LifeAlignmentDashboardView extends ItemView {
     section.createEl("p", {
       text:
         aiActivities.length > 0 || ambientActivities.length > 0
-          ? "Parallel workstreams may overlap. Their runtime is kept separate from human attention."
+          ? "Parallel workstreams may overlap. Their open duration is kept separate from human attention."
           : "No parallel workstreams have been recorded today. Start one without interrupting your human-attention timer.",
       cls: "life-alignment-note"
     });
@@ -493,6 +524,21 @@ export class LifeAlignmentDashboardView extends ItemView {
         meta.createSpan({ text: activity.bucketLabelSnapshot });
       }
       if (activity.role) meta.createSpan({ text: ROLE_LABELS[activity.role] });
+      if (activity.trackType === "human_attention" && activity.workstreamId) {
+        const linkedWorkstream =
+          snapshot.today.activities.find(
+            (candidate) => candidate.id === activity.workstreamId
+          ) ??
+          snapshot.activeParallelActivities.find(
+            (candidate) => candidate.id === activity.workstreamId
+          );
+        createBadge(
+          meta,
+          linkedWorkstream
+            ? `Focus: ${linkedWorkstream.title}`
+            : "Linked workstream"
+        );
+      }
       if (activity.aiAssisted) createBadge(meta, "AI-assisted");
     }
   }

@@ -96,6 +96,14 @@
   overflow-wrap: anywhere;
 }
 
+.life-alignment-now__link {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-block-start: 8px;
+}
+
 .life-alignment-muted {
   color: var(--la-muted);
   font-size: var(--font-ui-small);
@@ -628,6 +636,16 @@ button.life-alignment-activity:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.life-alignment-parallel__item.is-focused {
+  border-inline-start-color: var(--color-green);
+}
+
+.life-alignment-parallel__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
 @container (max-width: 620px) {
   .life-alignment-header,
   .life-alignment-now,
@@ -741,7 +759,13 @@ button.life-alignment-activity:focus-visible {
     flex-direction: column;
   }
 
-  .life-alignment-parallel__item > button {
+  .life-alignment-parallel__actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    width: 100%;
+  }
+
+  .life-alignment-parallel__actions > button {
     width: 100%;
   }
 }

@@ -291,7 +291,7 @@ export function renderWeeklyReport(
   lines.push(
     "",
     "> [!NOTE] AI concurrency boundary",
-    "> Manually recorded parallel workstreams remain separate from finite human attention. This release does not automatically monitor AI applications or convert AI runtime into extra human hours."
+    "> Manually recorded parallel workstreams remain separate from finite human attention. This release does not automatically monitor AI applications or convert workstream duration into extra human hours."
   );
 
   return lines.join("\n");

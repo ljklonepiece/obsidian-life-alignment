@@ -11,6 +11,7 @@ Life Alignment tracks finite human attention and lets you manually run delegated
 
 - Starts, switches, and stops a foreground attention timer.
 - Starts and stops any number of delegated-AI or ambient workstreams without interrupting human attention.
+- Moves one foreground human-attention focus among open workstreams without stopping them.
 - Repairs missed intervals in a daily timeline.
 - Lets you start quickly with a title and classify entries later in a batch inbox.
 - Maps time to configurable life-direction paths, foundations, obligations, and drift.
@@ -30,7 +31,18 @@ Life Alignment keeps three ideas separate:
 
 An AI-generated artifact can be accepted without becoming part of your understanding. The plugin represents that honestly.
 
-The canonical event envelope distinguishes `human_attention`, `delegated_ai`, and `ambient` tracks. Manual parallel capture records each workstream independently, while weekly analytics report summed AI runtime, wall-clock coverage, and peak concurrency. Overlapping workstreams never inflate human-time totals.
+The canonical event envelope distinguishes `human_attention`, `delegated_ai`, and `ambient` tracks. Manual parallel capture records each workstream independently, while weekly analytics report summed open-workstream duration, wall-clock coverage, and peak concurrency. Overlapping workstreams never inflate human-time totals.
+
+Human focus segments carry a stable workstream link. This preserves the difference between an agent remaining active and the moments when you personally return to prompt, review, or decide.
+
+## Parallel focus workflow
+
+1. Start delegated workstreams such as Agent A and Agent B.
+2. Select **Focus** on Agent A while you prompt or review it.
+3. When Agent A is working, select **Focus** on Agent B. Both workstreams remain open.
+4. Return to Agent A with **Focus**, then stop each workstream only when it is actually complete.
+
+Each Focus action ends the previous human-attention segment and starts a linked segment for the selected workstream. Human time therefore remains finite even when several agents run concurrently.
 
 ## Privacy
 
@@ -88,7 +100,7 @@ npm run validate:release
 
 ## Release
 
-The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.2.0` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
+The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.3.0` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
 
 ## Roadmap
 

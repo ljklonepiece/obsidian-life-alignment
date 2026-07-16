@@ -324,6 +324,9 @@ function applyActivityMutation(
       bucketId: event.context?.bucketId ?? details.bucketId,
       role: event.context?.role ?? details.role,
       projectRef: event.context?.projectRef ?? details.projectRef,
+      ...(event.correlation?.workstreamId === undefined
+        ? {}
+        : { workstreamId: event.correlation.workstreamId }),
       id: activityId,
       deviceId: event.deviceId,
       trackType: event.trackType,

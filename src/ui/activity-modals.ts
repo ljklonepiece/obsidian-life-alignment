@@ -162,7 +162,7 @@ export class ParallelActivityModal extends Modal {
     this.contentEl.addClass("life-alignment-modal");
     setDialogTitle(this.contentEl, "Start parallel activity");
     this.contentEl.createEl("p", {
-      text: "Parallel activities run alongside your current human activity and alongside each other. Their runtime never adds to your human-attention hours.",
+      text: "Start delegated workstreams A and B here; both stay open. On the dashboard, Focus A → B → A creates linked human-attention segments without stopping either workstream. Ambient processes are passive background only and never receive human focus.",
       cls: "life-alignment-modal__intro"
     });
 
@@ -179,12 +179,12 @@ export class ParallelActivityModal extends Modal {
     const typeField = createField(
       form,
       "Parallel activity type",
-      "Choose delegated AI for an autonomous agent or ambient for another background process."
+      "Delegated workstreams can receive human focus; ambient processes are passive background only."
     );
     const trackType = typeField.control.createEl("select");
     connectLabel(typeField.labelEl, trackType, "life-alignment-parallel-type");
     createOption(trackType, "delegated_ai", "Delegated AI workstream", true);
-    createOption(trackType, "ambient", "Ambient process");
+    createOption(trackType, "ambient", "Ambient process (passive only)");
 
     const explanation = form.createEl("p", {
       cls: "life-alignment-callout",
@@ -193,8 +193,8 @@ export class ParallelActivityModal extends Modal {
     const updateExplanation = (): void => {
       explanation.setText(
         trackType.value === "ambient"
-          ? "Ambient processes are passive or background activities that continue while your attention is elsewhere."
-          : "Delegated AI workstreams are agents or tools continuing independently while you focus elsewhere."
+          ? "Ambient processes continue passively while your attention is elsewhere. They do not split or receive human-attention time."
+          : "Delegated AI workstreams stay open independently. Use Focus to create a linked human-attention segment whenever you return to one."
       );
     };
     trackType.addEventListener("change", updateExplanation);

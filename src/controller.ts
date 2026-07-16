@@ -36,6 +36,7 @@ import {
   stopParallelActivity as stopParallelTimer,
   type TimerEnvironment
 } from "./core/timer";
+import { SerializedTransitionQueue } from "./core/transition-queue";
 import type {
   ActivityDetails,
   ActivityEvent,
@@ -243,6 +244,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
   private eventStore: EventStore;
   private profileStore: ProfileStore;
   private readonly listeners = new Set<() => void>();
+  private readonly activityTransitionQueue = new SerializedTransitionQueue();
   private cachedState?: StateSnapshot;
   private readonly now: () => Date;
   private readonly timeZone: string;
@@ -418,7 +420,41 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     return () => this.listeners.delete(listener);
   }
 
-  public async startDay(startedAt = this.now().toISOString()): Promise<void> {
+  public startDay(startedAt?: string): Promise<void> {
+    return this.serializeActivityTransition(() => this.startDayUnlocked(startedAt));
+  }
+
+  public endDay(endedAt?: string): Promise<void> {
+    return this.serializeActivityTransition(() => this.endDayUnlocked(endedAt));
+  }
+
+  public startActivity(input: StartActivityInput): Promise<void> {
+    return this.serializeActivityTransition(() => this.startActivityUnlocked(input));
+  }
+
+  public stopActivity(endedAt?: string): Promise<void> {
+    return this.serializeActivityTransition(() => this.stopActivityUnlocked(endedAt));
+  }
+
+  public startParallelActivity(input: StartParallelActivityInput): Promise<void> {
+    return this.serializeActivityTransition(() =>
+      this.startParallelActivityUnlocked(input)
+    );
+  }
+
+  public stopParallelActivity(activityId: string, endedAt?: string): Promise<void> {
+    return this.serializeActivityTransition(() =>
+      this.stopParallelActivityUnlocked(activityId, endedAt)
+    );
+  }
+
+  public focusParallelActivity(activityId: string, startedAt?: string): Promise<void> {
+    return this.serializeActivityTransition(() =>
+      this.focusParallelActivityUnlocked(activityId, startedAt)
+    );
+  }
+
+  private async startDayUnlocked(startedAt = this.now().toISOString()): Promise<void> {
     const dayKey = this.dayKey(startedAt);
     const { folded } = await this.loadState();
     if (folded.dayBoundaries.some((day) => day.dayKey === dayKey && day.startedAt)) {
@@ -435,7 +471,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     ]);
   }
 
-  public async endDay(endedAt = this.now().toISOString()): Promise<void> {
+  private async endDayUnlocked(endedAt = this.now().toISOString()): Promise<void> {
     const { folded } = await this.loadState();
     const boundary = latestOpenDayBoundary(folded.dayBoundaries, endedAt);
     if (boundary?.startedAt === undefined) {
@@ -459,7 +495,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     ]);
   }
 
-  public async startActivity(input: StartActivityInput): Promise<void> {
+  private async startActivityUnlocked(input: StartActivityInput): Promise<void> {
     const { folded } = await this.loadState();
     const profile = this.activeProfile(input.startedAt ?? this.now().toISOString());
     const transition = startHumanActivity(
@@ -481,7 +517,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     await this.updateSettings({ recentTitles });
   }
 
-  public async stopActivity(endedAt?: string): Promise<void> {
+  private async stopActivityUnlocked(endedAt?: string): Promise<void> {
     const { folded } = await this.loadState();
     const transition = stopHumanActivity(
       folded.activities,
@@ -493,7 +529,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     }
     await this.appendEvents(transition.events);
   }
-  public async startParallelActivity(
+  private async startParallelActivityUnlocked(
     input: StartParallelActivityInput
   ): Promise<void> {
     const { folded } = await this.loadState();
@@ -505,7 +541,7 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     await this.appendEvents(transition.events);
   }
 
-  public async stopParallelActivity(
+  private async stopParallelActivityUnlocked(
     activityId: string,
     endedAt?: string
   ): Promise<void> {
@@ -515,6 +551,45 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
       activityId,
       this.timerEnvironment(),
       endedAt
+    );
+    await this.appendEvents(transition.events);
+  }
+
+  private async focusParallelActivityUnlocked(
+    activityId: string,
+    startedAt?: string
+  ): Promise<void> {
+    const { folded } = await this.loadState();
+    const workstream = activeParallelActivities(folded.activities).find(
+      (activity) => activity.id === activityId
+    );
+    if (workstream === undefined) {
+      throw new Error(`Parallel workstream ${activityId} is not active`);
+    }
+    if (workstream.trackType !== "delegated_ai") {
+      throw new Error("Ambient processes cannot receive human focus");
+    }
+    const current = activeHumanActivities(folded.activities).at(-1);
+    if (current?.workstreamId === workstream.id) {
+      throw new Error(`${workstream.title} already has your focus`);
+    }
+    const focusedAt = startedAt ?? this.now().toISOString();
+    if (Date.parse(focusedAt) < Date.parse(workstream.startedAt)) {
+      throw new RangeError(
+        `Cannot focus ${workstream.title} before the workstream started`
+      );
+    }
+    const profile = this.activeProfile(focusedAt);
+    const transition = startHumanActivity(
+      folded.activities,
+      {
+        title: workstream.title,
+        at: focusedAt,
+        workstreamId: workstream.id,
+        aiAssisted: true,
+        ...(profile === undefined ? {} : { profileId: profile.id })
+      },
+      this.timerEnvironment()
     );
     await this.appendEvents(transition.events);
   }
@@ -952,6 +1027,10 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     };
   }
 
+  private serializeActivityTransition<T>(operation: () => Promise<T>): Promise<T> {
+    return this.activityTransitionQueue.run(operation);
+  }
+
   private dayKey(instant: string): string {
     return logicalDayKey(instant, this.timeZone, this.settings.dayRolloverHour);
   }
@@ -1231,12 +1310,12 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     lines.push("", "## Delegated AI concurrency", "");
     if (aggregate.delegatedAi.workstreamCount === 0) {
       lines.push(
-        "No delegated-AI workstreams were recorded this week. Manual parallel capture is available; automatic AI monitoring remains opt-in future work. AI runtime never inflates human-attention totals."
+        "No delegated-AI workstreams were recorded this week. Manual parallel capture is available; automatic AI monitoring remains opt-in future work. Delegated workstream duration never inflates human-attention totals."
       );
     } else {
       lines.push(
         `- Wall-clock coverage: ${formatMinutes(aggregate.delegatedAi.wallClockCoverageMinutes)}`,
-        `- Summed runtime: ${formatMinutes(aggregate.delegatedAi.summedRuntimeMinutes)}`,
+        `- Summed open duration: ${formatMinutes(aggregate.delegatedAi.summedRuntimeMinutes)}`,
         `- Peak concurrency: ${String(aggregate.delegatedAi.peakConcurrency)}`
       );
     }
