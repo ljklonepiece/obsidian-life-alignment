@@ -241,6 +241,77 @@ export class ParallelActivityModal extends Modal {
   }
 }
 
+export class WorkstreamDeleteModal extends Modal {
+  constructor(
+    app: App,
+    private readonly controller: LifeAlignmentUiController,
+    private readonly activity: ActivityRecord,
+    private readonly isFocused = false
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    clearElement(this.contentEl);
+    this.contentEl.addClass("life-alignment-modal");
+    setDialogTitle(this.contentEl, "Delete workstream recording?");
+
+    const typeLabel =
+      this.activity.trackType === "delegated_ai"
+        ? "Delegated AI workstream"
+        : "Ambient process";
+    const statusLabel = this.activity.endedAt === undefined ? "Running" : "Completed";
+    this.contentEl.createEl("p", {
+      text: `Delete “${this.activity.title}”?`,
+      cls: "life-alignment-modal__intro"
+    });
+    this.contentEl.createEl("p", {
+      text:
+        this.activity.endedAt === undefined
+          ? `${typeLabel} · ${statusLabel} since ${formatClock(this.activity.startedAt)}`
+          : `${typeLabel} · ${statusLabel} ${formatClock(this.activity.startedAt)}–${formatClock(this.activity.endedAt)}`,
+      cls: "life-alignment-callout"
+    });
+    this.contentEl.createEl("p", {
+      text:
+        this.activity.endedAt === undefined
+          ? "Use Stop to keep its elapsed duration. Delete only if this recording is a mistake."
+          : "The recording will disappear from timelines and alignment analysis."
+    });
+    this.contentEl.createEl("p", {
+      text: this.isFocused
+        ? "Your current linked focus segment will end now and remain in human-attention history. Earlier linked focus segments also remain."
+        : "Linked human-attention segments and other workstreams remain unchanged."
+    });
+    this.contentEl.createEl("p", {
+      text: "The append-only event log keeps a deletion trail. There is currently no in-app undo.",
+      cls: "life-alignment-muted"
+    });
+
+    const actions = this.contentEl.createDiv({
+      cls: "life-alignment-modal__actions"
+    });
+    createButton(actions, "Cancel", () => this.close());
+    createButton(
+      actions,
+      this.isFocused ? "End focus and delete" : "Delete recording",
+      async () => {
+        await this.controller.deleteActivity(this.activity.id);
+        new Notice("Workstream recording deleted");
+        this.close();
+      },
+      {
+        destructive: true,
+        ariaLabel: `Delete workstream recording ${this.activity.title}`
+      }
+    );
+  }
+
+  onClose(): void {
+    clearElement(this.contentEl);
+  }
+}
+
 export interface ActivityTimeDefaults {
   startedAt: string;
   endedAt: string;

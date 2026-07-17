@@ -12,6 +12,7 @@ Life Alignment tracks finite human attention and lets you manually run delegated
 - Starts, switches, and stops a foreground attention timer.
 - Starts and stops any number of delegated-AI or ambient workstreams without interrupting human attention.
 - Moves one foreground human-attention focus among open workstreams without stopping them.
+- Stops completed workstreams while preserving history, or deletes mistaken recordings with confirmation.
 - Repairs missed intervals in a daily timeline.
 - Lets you start quickly with a title and classify entries later in a batch inbox.
 - Maps time to configurable life-direction paths, foundations, obligations, and drift.
@@ -41,8 +42,11 @@ Human focus segments carry a stable workstream link. This preserves the differen
 2. Select **Focus** on Agent A while you prompt or review it.
 3. When Agent A is working, select **Focus** on Agent B. Both workstreams remain open.
 4. Return to Agent A with **Focus**, then stop each workstream only when it is actually complete.
+5. Use **Stop** to retain elapsed workstream history. Use **Delete recording** only to correct a mistaken entry.
 
 Each Focus action ends the previous human-attention segment and starts a linked segment for the selected workstream. Human time therefore remains finite even when several agents run concurrently.
+
+Deleting a workstream never deletes linked human-attention history. If that workstream currently has focus, the active focus segment ends and remains recorded.
 
 ## Privacy
 
@@ -100,7 +104,7 @@ npm run validate:release
 
 ## Release
 
-The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.3.0` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
+The tag must exactly match `manifest.json` without a `v` prefix. Pushing a tag such as `0.3.1` runs all checks and publishes `main.js`, `manifest.json`, and `styles.css` as GitHub release assets.
 
 ## Roadmap
 

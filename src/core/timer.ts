@@ -1,4 +1,5 @@
 import {
+  createActivityDeletionEvent,
   createEvent,
   type ActivityEndedPayload,
   type ActivityStartedPayload
@@ -393,4 +394,52 @@ export function createManualHumanActivity(
   );
 
   return { activityId, events: [event], stoppedActivityIds: [] };
+}
+
+export function deleteActivityRecording(
+  records: readonly ActivityRecord[],
+  activityId: string,
+  environment: TimerEnvironment,
+  at?: string
+): TimerTransition {
+  if (activityId.trim().length === 0) {
+    throw new TypeError("An activity ID is required");
+  }
+  const record = records.find(
+    (candidate) => candidate.id === activityId && !candidate.deleted
+  );
+  if (record === undefined) {
+    throw new Error(`No activity exists with ID ${activityId}`);
+  }
+
+  const now = environment.now ?? (() => new Date());
+  const deletedAt = instantOrNow(at, now);
+  if (Date.parse(deletedAt) < Date.parse(record.updatedAt)) {
+    throw new RangeError(
+      `Cannot delete activity ${record.id} before its latest update (${record.updatedAt})`
+    );
+  }
+
+  const isParallel =
+    record.trackType === "delegated_ai" || record.trackType === "ambient";
+  const linkedActiveFocus = isParallel
+    ? activeHumanActivities(records).filter(
+        (candidate) => candidate.workstreamId === record.id
+      )
+    : [];
+  const events: ActivityEvent[] = [
+    ...endEvents(linkedActiveFocus, deletedAt, environment),
+    createActivityDeletionEvent(
+      record,
+      environment.deviceId,
+      deletedAt,
+      { now: environment.now, id: environment.id }
+    )
+  ];
+
+  return {
+    activityId: record.id,
+    events,
+    stoppedActivityIds: linkedActiveFocus.map((candidate) => candidate.id)
+  };
 }

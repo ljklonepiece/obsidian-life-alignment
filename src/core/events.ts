@@ -127,6 +127,37 @@ export function createEvent<TPayload>(
   };
 }
 
+export function createActivityDeletionEvent(
+  record: ActivityRecord,
+  deviceId: string,
+  occurredAt?: string,
+  options: EventFactoryOptions = {}
+): ActivityEvent<ActivityDeletedPayload> {
+  const workstreamId =
+    record.workstreamId ??
+    (record.trackType === "delegated_ai" || record.trackType === "ambient"
+      ? record.id
+      : undefined);
+
+  return createEvent<ActivityDeletedPayload>(
+    {
+      deviceId,
+      actor: record.actor,
+      trackType: record.trackType,
+      kind: "activity.deleted",
+      ...(occurredAt === undefined
+        ? {}
+        : { occurredAt, observedAt: occurredAt }),
+      correlation: {
+        activityId: record.id,
+        ...(workstreamId === undefined ? {} : { workstreamId })
+      },
+      payload: { baseRevision: record.revision }
+    },
+    options
+  );
+}
+
 export function compareEvents(
   left: ActivityEvent,
   right: ActivityEvent

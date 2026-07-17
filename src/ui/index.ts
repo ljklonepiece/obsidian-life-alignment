@@ -2,6 +2,7 @@ export { LifeAlignmentDashboardView, refreshLifeAlignmentViews } from "./dashboa
 export {
   QuickActivityModal,
   ParallelActivityModal,
+  WorkstreamDeleteModal,
   ManualActivityEditorModal
 } from "./activity-modals";
 export { BatchClassificationModal } from "./classification-modal";

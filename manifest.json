@@ -1,7 +1,7 @@
 {
   "id": "life-alignment",
   "name": "Life Alignment",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "minAppVersion": "1.7.2",
   "description": "Track human attention, outcomes, understanding, and alignment with what matters most.",
   "author": "Juekun",

@@ -4,7 +4,6 @@ import { aggregateWeek } from "./core/analytics";
 import {
   createEvent,
   foldEvents,
-  type ActivityDeletedPayload,
   type ActivityRevisedPayload,
   type FoldedEventLog,
   type ClearableActivityField,
@@ -30,6 +29,7 @@ import {
   activeParallelActivities,
   activeHumanActivities,
   createManualHumanActivity,
+  deleteActivityRecording,
   startHumanActivity,
   startParallelActivity as startParallelTimer,
   stopHumanActivity,
@@ -454,6 +454,12 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     );
   }
 
+  public deleteActivity(activityId: string): Promise<void> {
+    return this.serializeActivityTransition(() =>
+      this.deleteActivityUnlocked(activityId)
+    );
+  }
+
   private async startDayUnlocked(startedAt = this.now().toISOString()): Promise<void> {
     const dayKey = this.dayKey(startedAt);
     const { folded } = await this.loadState();
@@ -676,18 +682,14 @@ export class LifeAlignmentController implements LifeAlignmentUiController {
     ]);
   }
 
-  public async deleteActivity(activityId: string): Promise<void> {
-    const record = await this.requireActivity(activityId);
-    await this.appendEvents([
-      createEvent<ActivityDeletedPayload>({
-        deviceId: this.options.deviceId,
-        actor: "human",
-        trackType: "human_attention",
-        kind: "activity.deleted",
-        correlation: { activityId },
-        payload: { baseRevision: record.revision }
-      })
-    ]);
+  private async deleteActivityUnlocked(activityId: string): Promise<void> {
+    const { folded } = await this.loadState();
+    const transition = deleteActivityRecording(
+      folded.activities,
+      activityId,
+      this.timerEnvironment()
+    );
+    await this.appendEvents(transition.events);
   }
 
   public async getUnclassifiedActivities(): Promise<ActivityRecord[]> {

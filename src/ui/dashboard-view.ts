@@ -27,7 +27,8 @@ import type {
 import {
   ManualActivityEditorModal,
   ParallelActivityModal,
-  QuickActivityModal
+  QuickActivityModal,
+  WorkstreamDeleteModal
 } from "./activity-modals";
 import { BatchClassificationModal } from "./classification-modal";
 import { WeeklyEvidenceReviewModal } from "./evidence-modal";
@@ -197,7 +198,7 @@ export class LifeAlignmentDashboardView extends ItemView {
         const link = copy.createDiv({ cls: "life-alignment-now__link" });
         createBadge(link, "Focused workstream", "good");
         link.createSpan({
-          text: focusedWorkstream?.title ?? "Linked parallel workstream"
+          text: focusedWorkstream?.title ?? snapshot.currentActivity.title
         });
       }
     } else {
@@ -315,9 +316,25 @@ export class LifeAlignmentDashboardView extends ItemView {
         },
         { ariaLabel: `Stop parallel activity ${activity.title}` }
       );
+      createButton(
+        actions,
+        "Delete recording",
+        () => {
+          new WorkstreamDeleteModal(
+            this.hostApp,
+            this.controller,
+            activity,
+            isFocused
+          ).open();
+        },
+        {
+          destructive: true,
+          ariaLabel: `Delete parallel activity recording ${activity.title}`
+        }
+      );
     }
     section.createEl("p", {
-      text: "Focus changes only the single human-attention timer; every workstream stays open until you stop it. Ambient processes remain passive and cannot receive focus.",
+      text: "Focus moves the single human-attention timer. Stop keeps elapsed workstream history; Delete recording removes a mistaken entry. Ambient processes remain passive.",
       cls: "life-alignment-note"
     });
   }
@@ -477,7 +494,7 @@ export class LifeAlignmentDashboardView extends ItemView {
     section.createEl("p", {
       text:
         aiActivities.length > 0 || ambientActivities.length > 0
-          ? "Parallel workstreams may overlap. Their open duration is kept separate from human attention."
+          ? "Parallel workstreams may overlap. Their open duration stays separate from human attention. Select a workstream to delete a mistaken recording."
           : "No parallel workstreams have been recorded today. Start one without interrupting your human-attention timer.",
       cls: "life-alignment-note"
     });
@@ -494,11 +511,11 @@ export class LifeAlignmentDashboardView extends ItemView {
     lane.createEl("h3", { text: title });
     const list = lane.createDiv({ cls: "life-alignment-timeline__list" });
     for (const activity of activities) {
-      const row = list.createEl(editable ? "button" : "div", {
+      const row = list.createEl("button", {
         cls: "life-alignment-activity"
       });
-      if (row instanceof HTMLButtonElement) {
-        row.type = "button";
+      row.type = "button";
+      if (editable) {
         row.setAttribute("aria-label", `Edit ${activity.title}`);
         row.addEventListener("click", () => {
           new ManualActivityEditorModal(
@@ -506,6 +523,20 @@ export class LifeAlignmentDashboardView extends ItemView {
             this.controller,
             snapshot.activeProfile,
             activity
+          ).open();
+        });
+      } else {
+        const isFocused = snapshot.currentActivity?.workstreamId === activity.id;
+        row.setAttribute(
+          "aria-label",
+          `Delete workstream recording ${activity.title}`
+        );
+        row.addEventListener("click", () => {
+          new WorkstreamDeleteModal(
+            this.hostApp,
+            this.controller,
+            activity,
+            isFocused
           ).open();
         });
       }
@@ -536,10 +567,11 @@ export class LifeAlignmentDashboardView extends ItemView {
           meta,
           linkedWorkstream
             ? `Focus: ${linkedWorkstream.title}`
-            : "Linked workstream"
+            : `Focus: ${activity.title} · workstream deleted`
         );
       }
       if (activity.aiAssisted) createBadge(meta, "AI-assisted");
+      if (!editable) createBadge(meta, "Select to delete", "danger");
     }
   }
 
